@@ -1,17 +1,68 @@
-# genesis_app_flutter
+# Timetable
 
-A new Flutter project.
+Учебный планировщик на Flutter для Android. Данные хранятся в SQLite внутри приложения; сервер и аккаунт не нужны.
 
-## Getting Started
+## Экраны
 
-This project is a starting point for a Flutter application.
+<img src="docs/screenshots/home.png" width="280" alt="Главный экран" /> <img src="docs/screenshots/timetable.png" width="280" alt="Расписание занятий" />
 
-A few resources to get you started if this is your first Flutter project:
+## Возможности
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- Предметы с индивидуальными цветами.
+- Недельное расписание, выбор даты, преподаватель и аудитория, предупреждение о пересечениях.
+- Задания с дедлайнами, приоритетом, фильтрами и отметкой выполнения.
+- Карточки «вопрос — ответ», история повторений и интервалы 1, 3, 7, 14, 30 дней. Ответ «Не помню» возвращает карточку через 10 минут.
+- Локальные напоминания о заданиях и занятиях.
+- Статистика выполненных заданий, повторений и активности за неделю.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Четыре вкладки: главная, задания (включая карточки), расписание, профиль (предметы, статистика, настройки). Нажатие на запись открывает редактор; задания и карточки удаляются через меню, занятие — долгим нажатием. Удаление предмета с зависимыми записями требует подтверждения.
+
+При первом запуске база пустая. Можно создать свои предметы или явно нажать «Посмотреть на учебном примере» на главной — примеры добавляются только в пустую базу.
+
+## Запуск
+
+Нужны Flutter, Android SDK и JDK 17. Реализация проверяется с Flutter 3.50.1 / Dart 3.14.0, Android compile SDK 36. Точные версии зависимостей зафиксированы в `pubspec.lock`.
+
+```sh
+flutter pub get
+flutter run -d <android-device-id>
+```
+
+```sh
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+APK: `build/app/outputs/flutter-apk/app-debug.apk`.
+
+## Хранение
+
+Файл `timetable.db` находится в приватном каталоге баз приложения. Схема версии 1: `subjects`, `tasks`, `lessons`, `flashcards`, `review_history`, `settings`. Внешние ключи включены, удаление зависимых записей каскадное. Оценка карточки и запись истории выполняются одной транзакцией. Даты заданий и повторений — epoch milliseconds; повторяющиеся занятия — локальный день недели и минуты от полуночи.
+
+## Напоминания
+
+Запрашиваются после явного включения пользователем. Задания — одноразовые, занятия — еженедельные, за 10 минут. Выполнение/удаление/редактирование перепланирует запросы. После перезапуска Android уведомления восстанавливаются системным receiver; при возвращении в приложение выполняется сверка базы и текущей временной зоны.
+
+Планируются 64 ближайших напоминания. Общий выключатель сохраняет индивидуальные настройки записей. Используются неточные системные будильники: доставка зависит от разрешений и энергосбережения Android. Без разрешения данные продолжают сохраняться.
+
+## Структура
+
+- `lib/data` — схема SQLite и репозиторий.
+- `lib/domain` — повторения, даты, статистика.
+- `lib/services` — построение запросов и Android-уведомления.
+- `lib/app` — состояние приложения и сохранение данных.
+- `lib/ui` — экраны, редакторы и визуальные компоненты.
+- `test` — настоящая SQLite, логика и пользовательские сценарии.
+
+Снимки отрисованных экранов можно получить командой:
+
+```sh
+flutter test test/visual_capture_test.dart --dart-define=CAPTURE_VISUALS=true
+```
+
+Результат: `build/screenshots/home.png` и `build/screenshots/timetable.png`. Это снимки Flutter-виджетов, а не Android-устройства.
+
+## Дизайн
+
+Визуальный источник: [Timetable — Oleksandra Gudzenko, Dribbble](https://dribbble.com/shots/19939091-Timetable). Воспроизведены структура главной и расписания, пастельная палитра, блок текущего занятия и четыре нижние вкладки. Остальные экраны продолжают эту систему. Русские тексты, Android-шрифт и дополнительные действия адаптированы к рабочему приложению; пиксельная идентичность исходному изображению не заявляется.
